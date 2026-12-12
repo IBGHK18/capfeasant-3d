@@ -1,28 +1,33 @@
-# Capfeasant 3D — Mobile Ready
+# Capfeasant 3D
 
-A 3D (2.5D side-view) meadow platformer playable on **iPhone and Android**.
+**Free 3D meadow platformer** — play on phone or desktop.
 
-**Play now:** open the site after GitHub Pages is enabled, or open `index.html` locally.
+Hero: round iridescent pheasant with human face, black baseball cap, and gold beak.
 
-## How to play on mobile
-1. Open in Safari (iOS) or Chrome (Android).
-2. **Add to Home Screen**:
-   - **iPhone**: Share → Add to Home Screen
-   - **Android**: Menu → Add to Home screen / Install app
-3. On-screen buttons:
-   - **◀ / ▶** : Move left / right
-   - **▲** : Jump
-4. Collect yellow kernels and flour bags. Avoid officers.
+## Play (once assets are uploaded & Pages enabled)
 
-Desktop: WASD / Arrows + Space.
+**https://ibghk18.github.io/capfeasant-3d/**
 
-## Features
-- Touch controls
-- PWA (manifest + service worker)
-- Safe area insets
-- Responsive canvas
-- Landscape recommended
+## Quick setup (2 minutes)
 
-Assets from the original Capfeasant project.
+1. Go to the repo: https://github.com/IBGHK18/capfeasant-3d
+2. Upload these image files (drag & drop on the main page or via “Add file”):
+   - `player.png`
+   - `cop.png`
+   - `flour.png`
+   - `car.png`
+   - `meadow.jpg`
+   (They are in the zip you already have from earlier.)
+3. Enable free hosting:
+   - Repo **Settings** → **Pages**
+   - Source: **Deploy from a branch**
+   - Branch: **main** / **root** → Save
+4. Wait ~1 minute, then open the link above.
 
-Free to play and share.
+## Controls
+- **Mobile**: on-screen ◀ ▶ ▲ buttons
+- **Desktop**: WASD / Arrows + Space
+
+Collect kernels & flour. Avoid officers. Free forever.
+
+Built with Three.js. Mobile PWA ready (Add to Home Screen).
