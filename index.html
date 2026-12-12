@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Capfeasant">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#1a2416">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="player.png">
+  <title>Capfeasant 3D</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1a2416; color: #f3ead4; font-family: system-ui, -apple-system, sans-serif; touch-action: none; }
+    #ui { position: absolute; top: env(safe-area-inset-top, 8px); left: env(safe-area-inset-left, 10px); z-index: 10; pointer-events: none; }
+    #ui h1 { margin: 0; font-size: clamp(1rem, 4vw, 1.4rem); text-shadow: 1px 1px 2px #000; }
+    #hud { font-size: clamp(0.75rem, 3vw, 0.9rem); margin-top: 2px; text-shadow: 1px 1px 2px #000; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #touch-controls {
+      position: absolute;
+      bottom: env(safe-area-inset-bottom, 12px);
+      left: 0; right: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 12px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .btn {
+      pointer-events: auto;
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      background: rgba(26, 36, 22, 0.65);
+      border: 2px solid rgba(243, 234, 212, 0.4);
+      color: #f3ead4;
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+      backdrop-filter: blur(4px);
+    }
+    .btn:active { background: rgba(196, 92, 74, 0.7); transform: scale(0.95); }
+    #left-group, #right-group { display: flex; gap: 10px; }
+    #jump-btn { width: 84px; height: 84px; font-size: 1.6rem; background: rgba(47, 111, 104, 0.7); }
+    .desktop-hint { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 0.7rem; opacity: 0.6; pointer-events: none; }
+    @media (max-width: 700px) { .desktop-hint { display: none; } }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="ui">
+    <h1>Capfeasant 3D</h1>
+    <div id="hud">Coins: 0 | Flour: 0 | Time: 0:00</div>
+  </div>
+  <div class="desktop-hint">WASD / Arrows: Move &nbsp; Space: Jump</div>
+
+  <div id="touch-controls">
+    <div id="left-group">
+      <div class="btn" id="btn-left">◀</div>
+    </div>
+    <div id="right-group">
+      <div class="btn" id="btn-jump">▲</div>
+      <div class="btn" id="btn-right">▶</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 20, 80);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const hemi = new THREE.HemisphereLight(0xf3ead4, 0x1a2416, 0.6);
+    scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+    dir.position.set(10, 20, 10);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(1024, 1024);
+    scene.add(dir);
+
+    const groundGeo = new THREE.PlaneGeometry(200, 40);
+    const groundMat = new THREE.MeshLambertMaterial({ color: 0x6b8e23 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const loader = new THREE.TextureLoader();
+    const playerTex = loader.load('player.png');
+    const copTex = loader.load('cop.png');
+    const flourTex = loader.load('flour.png');
+    const carTex = loader.load('car.png');
+    const meadowTex = loader.load('meadow.jpg');
+
+    const skyGeo = new THREE.SphereGeometry(100, 24, 12);
+    const skyMat = new THREE.MeshBasicMaterial({ map: meadowTex, side: THREE.BackSide });
+    const sky = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(sky);
+
+    const playerMat = new THREE.SpriteMaterial({ map: playerTex, transparent: true });
+    const player = new THREE.Sprite(playerMat);
+    player.scale.set(2.2, 2.8, 1);
+    player.position.set(0, 1.4, 0);
+    scene.add(player);
+
+    const playerVel = new THREE.Vector3();
+    let onGround = false;
+    const GRAVITY = -28;
+    const JUMP = 12;
+    const SPEED = 8;
+
+    const platforms = [];
+    function addPlatform(x, y, z, w, h, d, color = 0x8a7355) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mat = new THREE.MeshLambertMaterial({ color });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      platforms.push({ mesh, min: new THREE.Vector3(x - w/2, y - h/2, z - d/2), max: new THREE.Vector3(x + w/2, y + h/2, z + d/2) });
+    }
+
+    addPlatform(0, -0.1, 0, 40, 0.2, 12, 0x5a7a2a);
+    addPlatform(22, 1.2, 0, 6, 0.3, 4, 0xc4a574);
+    addPlatform(35, 0, 0, 15, 0.2, 10);
+    addPlatform(50, 2.0, 0, 5, 0.3, 3, 0xc4a574);
+    addPlatform(58, 3.5, 0, 4, 0.3, 3, 0xc4a574);
+    addPlatform(70, 0, 0, 20, 0.2, 12);
+
+    const coins = [];
+    const flours = [];
+    function addCoin(x, y, z) {
+      const geo = new THREE.SphereGeometry(0.35, 10, 6);
+      const mat = new THREE.MeshLambertMaterial({ color: 0xe7c56a, emissive: 0x554400 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      coins.push(mesh);
+    }
+    function addFlour(x, y, z) {
+      const mat = new THREE.SpriteMaterial({ map: flourTex, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.2, 1.5, 1);
+      sprite.position.set(x, y, z);
+      scene.add(sprite);
+      flours.push(sprite);
+    }
+
+    [[5,1.5,0],[12,1.5,0],[22,2.5,0],[30,1.5,0],[45,1.5,0],[55,4.5,0],[65,1.5,0]].forEach(p => addCoin(...p));
+    [[8,1.5,1],[25,2.2,0],[52,4,0],[68,1.5,-1]].forEach(p => addFlour(...p));
+
+    const enemies = [];
+    function addEnemy(x, minX, maxX) {
+      const mat = new THREE.SpriteMaterial({ map: copTex, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.8, 2.4, 1);
+      sprite.position.set(x, 1.2, 0);
+      scene.add(sprite);
+      enemies.push({ sprite, minX, maxX, dir: 1, speed: 2 });
+    }
+    addEnemy(15, 10, 25);
+    addEnemy(42, 38, 48);
+    addEnemy(62, 58, 72);
+
+    const carMat = new THREE.SpriteMaterial({ map: carTex, transparent: true });
+    const car = new THREE.Sprite(carMat);
+    car.scale.set(4, 2, 1);
+    car.position.set(28, 1.5, 0);
+    scene.add(car);
+    let carPhase = 0;
+
+    const keys = {};
+    const touch = { left: false, right: false, jump: false };
+
+    window.addEventListener('keydown', e => { keys[e.code] = true; if (['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    function bindTouch(id, prop) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); touch[prop] = true; };
+      const end = (e) => { e.preventDefault(); touch[prop] = false; };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', end, { passive: false });
+      el.addEventListener('touchcancel', end, { passive: false });
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+    }
+    bindTouch('btn-left', 'left');
+    bindTouch('btn-right', 'right');
+    bindTouch('btn-jump', 'jump');
+
+    document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+    let scoreCoins = 0, scoreFlour = 0, startTime = performance.now();
+    const hud = document.getElementById('hud');
+
+    function updateHud() {
+      const t = (performance.now() - startTime) / 1000;
+      const m = Math.floor(t / 60);
+      const s = Math.floor(t % 60).toString().padStart(2, '0');
+      hud.textContent = `Coins: ${scoreCoins} | Flour: ${scoreFlour} | Time: ${m}:${s}`;
+    }
+
+    const camOffset = new THREE.Vector3(0, 4, 12);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, 0.016);
+
+      let moveX = 0;
+      if (keys['ArrowLeft'] || keys['KeyA'] || touch.left) moveX -= 1;
+      if (keys['ArrowRight'] || keys['KeyD'] || touch.right) moveX += 1;
+
+      playerVel.x = moveX * SPEED;
+      playerVel.z = 0;
+
+      if ((keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || touch.jump) && onGround) {
+        playerVel.y = JUMP;
+        onGround = false;
+      }
+
+      playerVel.y += GRAVITY * dt;
+      const nextPos = player.position.clone().add(playerVel.clone().multiplyScalar(dt));
+
+      onGround = false;
+      let groundedY = -10;
+      for (const p of platforms) {
+        if (nextPos.x > p.min.x - 0.8 && nextPos.x < p.max.x + 0.8 &&
+            nextPos.z > p.min.z - 0.8 && nextPos.z < p.max.z + 0.8) {
+          if (player.position.y >= p.max.y - 0.2 && nextPos.y <= p.max.y + 0.5) {
+            groundedY = Math.max(groundedY, p.max.y);
+          }
+        }
+      }
+      if (nextPos.y <= groundedY + 1.4 && playerVel.y <= 0) {
+        nextPos.y = groundedY + 1.4;
+        playerVel.y = 0;
+        onGround = true;
+      }
+
+      player.position.copy(nextPos);
+      player.position.z = 0;
+
+      if (onGround && Math.abs(playerVel.x) > 1) {
+        player.position.y += Math.sin(performance.now() * 0.012) * 0.08;
+      }
+
+      for (let i = coins.length - 1; i >= 0; i--) {
+        if (player.position.distanceTo(coins[i].position) < 1.6) {
+          scene.remove(coins[i]);
+          coins.splice(i, 1);
+          scoreCoins++;
+          updateHud();
+        }
+      }
+      for (let i = flours.length - 1; i >= 0; i--) {
+        if (player.position.distanceTo(flours[i].position) < 1.8) {
+          scene.remove(flours[i]);
+          flours.splice(i, 1);
+          scoreFlour++;
+          updateHud();
+        }
+      }
+
+      for (const e of enemies) {
+        e.sprite.position.x += e.dir * e.speed * dt;
+        if (e.sprite.position.x > e.maxX || e.sprite.position.x < e.minX) e.dir *= -1;
+        e.sprite.position.y = 1.2 + Math.sin(performance.now() * 0.005) * 0.1;
+        if (player.position.distanceTo(e.sprite.position) < 1.5) {
+          player.position.x -= e.dir * 3;
+          playerVel.x = -e.dir * 6;
+          playerVel.y = 6;
+        }
+      }
+
+      carPhase += dt;
+      car.position.x = 28 + Math.sin(carPhase * 1.2) * 6;
+      car.position.y = 1.6;
+
+      const targetCam = player.position.clone().add(camOffset);
+      camera.position.lerp(targetCam, 0.1);
+      camera.lookAt(player.position.x, player.position.y + 0.5, player.position.z);
+
+      sky.position.copy(player.position);
+
+      updateHud();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    animate();
+    updateHud();
+  </script>
+</body>
+</html>
